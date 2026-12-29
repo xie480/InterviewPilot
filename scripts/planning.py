@@ -139,7 +139,11 @@ def plan(state, data):
             task["status"] = "已替换"
     result = dict(at=now.isoformat(), tasks=[], backlog=[])
     root = Path(os.environ.get("ALGODRILL_ROOT", ""))
-    connected = root.is_absolute() and (root / "app.py").is_file()
+    bagu = Path(os.environ.get("BAGU_DRILL_ROOT", ""))
+    connected = {
+        ALGO: root.is_absolute() and (root / "app.py").is_file(),
+        BAGU: bagu.is_absolute() and (bagu / "scripts" / "drill.py").is_file(),
+    }
     for item in sorted(groups.values(), key=lambda x: x["priority"]):
         owner = item["key"][0]
         ids = item["interviews"]
@@ -147,7 +151,7 @@ def plan(state, data):
         window = max(0, min(deadlines[i] for i in ids) - elapsed)
         cap = min(remaining, window, item["target"], *(limits[i] for i in ids))
         # 不让不可用的专项占用可训练时长。
-        offline = owner == ALGO and not connected
+        offline = owner != PILOT and not connected[owner]
         if offline:
             cap = 0
         elif not cap:

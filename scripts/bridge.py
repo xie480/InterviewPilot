@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from planning import ALGO, BAGU, PILOT, observe, timestamp
 from vault import Invalid, fields, require, string
@@ -72,9 +72,11 @@ def dispatch(state, data):
     fields(data, "task", "company role" if task["owner"] == ALGO else "")
     require(task["status"] == "待调度", "仅可调度已接入的待调度任务")
     now = datetime.now(timezone.utc)
+    # 排期后可能隔一段时间才执行，在触发专项工具前复核每场的剩余窗口。
+    end = now + timedelta(minutes=task["minutes"])
     for iid in task["interviews"]:
         record = state["interviews"][iid]
-        require(record["status"] == "准备中" and timestamp(record["time"]) > now, "面试已过期，请重排")
+        require(record["status"] == "准备中" and timestamp(record["time"]) >= end, "面试状态或剩余时间不允许派发，请重排")
     owner, topic, stack, version, pid, _ = task["key"]
     packet = {k: task[k] for k in ("v", "id", "owner", "minutes", "difficulty", "focus")}
     packet["topic"] = topic

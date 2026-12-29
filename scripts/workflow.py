@@ -1,4 +1,6 @@
 """单用户面试档案、模拟主持、复盘及训练路由。"""
+from collections import Counter
+
 from bridge import OUTCOMES, dispatch, finish, validate_algo
 from planning import ALGO, BAGU, PILOT, identity, minutes, observe, plan, timestamp, validate
 from vault import fields, require, string
@@ -104,6 +106,9 @@ def review(state, record, data):
         session = state["mocks"][data["mock"]]
         require(session["id"] == record["id"] and not session["reviewed"]
                 and session["index"] == len(STAGES) and "result" not in data)
+        # 同一原答可涉及多个主题，但每个主题只能按实际作答次数计入。
+        answers = Counter((t["question"], t["answer"]) for t in session["turns"] if "question" in t)
+        used = Counter()
         session["reviewed"] = True
     else:
         require("mock" not in data and record["status"] != "取消")
@@ -125,8 +130,9 @@ def review(state, record, data):
         else:
             string(row["answer"])
         if source == "模拟":
-            require(any(t.get("question") == row["question"] and t.get("answer") == row["answer"]
-                        for t in session["turns"]))
+            pair = (row["question"], row["answer"])
+            used[topic, pair] += 1
+            require(used[topic, pair] <= answers[pair], "模拟原答不存在或被重复计入")
         if topic in predictions:
             hits.add(topic)
             key = identity(predictions[topic], record["id"])

@@ -7,11 +7,19 @@ from vault import execute, Invalid
 from workflow import handle, READS
 
 
+def unique_object(pairs):
+    """从 JSON 键值对还原对象，拒绝重复键覆盖原授权或任务标识。"""
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise Invalid("请求包含重复字段")
+    return obj
+
+
 def main():
     """接收一条 UTF-8 请求，失败返回非零状态且不回显私有内容。"""
     sys.stdout.reconfigure(encoding="utf-8")
     try:
-        request = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
+        request = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"), object_pairs_hook=unique_object)
         result = execute(request, handle, READS)
         print(json.dumps(result, ensure_ascii=False))
         return 0
