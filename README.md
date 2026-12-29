@@ -11,6 +11,7 @@
   <img alt="Windows" src="https://img.shields.io/badge/Platform-Windows-2563eb">
   <img alt="Python 3.11 or later" src="https://img.shields.io/badge/Python-3.11%2B-3776AB">
   <img alt="Local encrypted storage" src="https://img.shields.io/badge/Storage-DPAPI-5B8C5A">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-green.svg"></a>
 </p>
 
 <p align="center">
@@ -51,7 +52,7 @@ InterviewPilot 不复制专业题库，不替另一个 Skill 判题。没有安�
 $target = Join-Path $HOME '.agents\skills\interview-pilot'
 if (Test-Path -LiteralPath $target) { throw '目标已存在' }
 New-Item -ItemType Directory -Path $target -Force | Out-Null
-Copy-Item -Path SKILL.md,README.md,README.en.md,agents,references,scripts,tests -Destination $target -Recurse
+Copy-Item -Path SKILL.md,README.md,README.en.md,LICENSE,agents,references,scripts,tests -Destination $target -Recurse
 ```
 
 在能发现该 Skill 的新会话里输入以下任一请求。
@@ -115,3 +116,7 @@ python -X utf8 -B -m unittest discover -s tests -v
 ## 机制参考
 
 [Cracked](https://github.com/nishant-Tiwari24/cracked) 与 [Interview Skill](https://github.com/shengxuan-create/interview-skill) 仓库标示 MIT。[Prepare Interview Pack](https://github.com/qinkio/prepare-interview-pack) 与 [Interview Prep Skill](https://github.com/YadongWang-a/interview-prep-skill) 未确认明确授权。仅参考机制，未复制其代码、提示词或资料。
+
+## 开源许可
+
+本项目采用 [MIT License](LICENSE)。机制参考的第三方仓库未被复制，保留上述来源说明。

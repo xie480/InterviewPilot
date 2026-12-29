@@ -11,6 +11,7 @@
   <img alt="Windows" src="https://img.shields.io/badge/Platform-Windows-2563eb">
   <img alt="Python 3.11 or later" src="https://img.shields.io/badge/Python-3.11%2B-3776AB">
   <img alt="Local encrypted storage" src="https://img.shields.io/badge/Storage-DPAPI-5B8C5A">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-green.svg"></a>
 </p>
 
 <p align="center">
@@ -51,7 +52,7 @@ Requires Windows, Python 3.11+, and Codex with Skill support. Its runtime depend
 $target = Join-Path $HOME '.agents\skills\interview-pilot'
 if (Test-Path -LiteralPath $target) { throw '目标已存在' }
 New-Item -ItemType Directory -Path $target -Force | Out-Null
-Copy-Item -Path SKILL.md,README.md,README.en.md,agents,references,scripts,tests -Destination $target -Recurse
+Copy-Item -Path SKILL.md,README.md,README.en.md,LICENSE,agents,references,scripts,tests -Destination $target -Recurse
 ```
 
 Start a new session where the Skill can be discovered, then enter any of these requests:
@@ -114,3 +115,7 @@ Tests create isolated synthetic databases under D:\Codex\InterviewPilot\acceptan
 ## Design references
 
 [Cracked](https://github.com/nishant-Tiwari24/cracked) and [Interview Skill](https://github.com/shengxuan-create/interview-skill) are marked MIT in their repositories. Explicit licensing for [Prepare Interview Pack](https://github.com/qinkio/prepare-interview-pack) and [Interview Prep Skill](https://github.com/YadongWang-a/interview-prep-skill) has not been confirmed. Only their design mechanisms were considered; no code, prompts, or materials were copied.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE). The design references above are acknowledged; their code, prompts and materials were not copied.
