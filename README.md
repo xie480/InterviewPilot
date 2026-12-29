@@ -101,6 +101,8 @@ try {
 
 ## 专项联动和验证
 
+排期时若找不到八股或算法的本地入口，对应任务会标为“未接入”，不占用可用分钟。配置完成后重新排期。派发时若任何关联面试的剩余时间已不足以完成任务，请用当前可用时间重新规划。
+
 把 BAGU_DRILL_ROOT 设为可信 bagu-drill 根目录。原 Skill 沿用自己的数据路径和授权流程。InterviewPilot 通过 panel 检查场次，Agent 按交接包调用原 CLI，结束后经授权用 recap 回收匹配的答案与判分。没有可用安装时仍能独立建档、分析、模拟和复盘。
 
 配置 `ALGODRILL_ROOT` 后，算法任务由 [AlgoDrill](https://github.com/xie480/AlgoDrill) 选题。用 dispatch 返回的 ticket 作为 AlgoDrill 的 sid 调用 open，打开本机 Java 工作台。只运行本人确认可信的代码。Job Object 限制资源，不能隔离文件或网络。获得同意后用 collect 回收提交，原代码和判定会进入当前面试库。未配置时保留[离线协议样例](tests/algo.json)。
