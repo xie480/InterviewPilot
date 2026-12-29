@@ -146,6 +146,48 @@ class Acceptance(unittest.TestCase):
         tasks = self.send("plan", minutes=40)["tasks"]
         self.assertTrue(0 < sum(t["minutes"] for t in tasks) <= 9)
 
+    def test_missing_bagu(self):
+        """未配置八股时，专项不应挤掉能执行的岗位练习。"""
+        self.env.pop("BAGU_DRILL_ROOT", None)
+        self.archive()
+        bagu = point("数据库", "bagu-drill", stack="MySQL", version="8.4", pid="set")
+        self.send("analyze", id="a", points=[bagu, point()])
+        tasks = self.send("plan", minutes=10)["tasks"]
+        self.assertEqual([(t["status"], t["minutes"]) for t in tasks], [("未接入", 0), ("待调度", 10)])
+
+    def test_ambiguous_consent(self):
+        """重复授权字段不能通过最后一个值改变保存意图。"""
+        self.archive()
+        row = dict(topic="设计", question="为什么", answer=SECRET, outcome="未知", cause="待查", next="核实")
+        data = dict(id="a", source="回忆", consent=True, items=[row])
+        q = dict(v=1, rev=self.rev, request="ambiguous", action="review", data=data)
+        raw = json.dumps(q).replace('"consent": true', '"consent": false, "consent": true')
+        result = subprocess.run([sys.executable, "-B", str(ENTRY)], env=self.env,
+                                input=raw.encode(), capture_output=True, timeout=40)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("error", json.loads(result.stdout))
+        self.assertNotIn(SECRET.encode(), result.stdout + result.stderr)
+        self.assertEqual(self.send("show", section="interviews", id="a")["reviews"], [])
+
+    def test_delayed_dispatch(self):
+        """只替换时钟，模拟计划生成后到派发之间的时间流逝。"""
+        from unittest.mock import patch
+        with patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]):
+            from bridge import dispatch
+            from vault import Invalid
+        self.archive()
+        self.send("analyze", id="a", points=[point()])
+        task = self.send("plan", minutes=20)["tasks"][0]
+        state = self.send("show")
+        deadline = datetime.fromisoformat(state["interviews"]["a"]["time"])
+        with patch("bridge.datetime") as clock:
+            clock.now.return_value = deadline - timedelta(minutes=19)
+            with self.assertRaises(Invalid):
+                dispatch(state, dict(task=task["id"]))
+            self.assertEqual(state["training_tasks"][task["id"]]["status"], "待调度")
+            clock.now.return_value = deadline - timedelta(minutes=20)
+            self.assertEqual(dispatch(state, dict(task=task["id"]))["minutes"], 20)
+
     def test_daily(self):
         """重排扣除当天已投入的任务额度。"""
         self.archive()
@@ -199,8 +241,11 @@ class Acceptance(unittest.TestCase):
         for i, stage in enumerate(("自我介绍", "公司岗位", "项目深挖", "项目深挖", "八股", "场景设计", "算法", "反问")):
             self.assertEqual(self.send("agenda", mock="m")["next"], stage)
             data = dict(skip="未接入") if stage in ("八股", "算法") else dict(
-                question="怎么选", answer="看成本", more=i == 2)
+                question="怎么选" if i == 2 else f"提问{i}", answer="看成本", more=i == 2)
             self.assertEqual(set(self.send("turn", mock="m", stage=stage, **data)), {"next", "count"})
+        duplicate = dict(review, items=[item, dict(item, cause="同一条证据")])
+        self.send("review", **duplicate, fail=True)
+        self.assertEqual(self.send("show", section="profile"), {})
         self.assertEqual(self.send("review", **review)["hit"], ["设计"])
         self.send("review", **review, fail=True)
         real = self.send("review", id="a", source="回忆", consent=True, items=[item, item | dict(topic="意外")])
