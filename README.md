@@ -1,5 +1,7 @@
 <h1 align="center">InterviewPilot</h1>
 
+<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
+
 <p align="center">
   <strong>把每一场真实面试，变成一份有证据、可执行、会更新的备战计划。</strong><br>
   面向中国大陆技术研发岗实习与校招的面试备战 Skill
@@ -49,7 +51,7 @@ InterviewPilot 不复制专业题库，不替另一个 Skill 判题。没有安�
 $target = Join-Path $HOME '.agents\skills\interview-pilot'
 if (Test-Path -LiteralPath $target) { throw '目标已存在' }
 New-Item -ItemType Directory -Path $target -Force | Out-Null
-Copy-Item -Path SKILL.md,README.md,agents,references,scripts,tests -Destination $target -Recurse
+Copy-Item -Path SKILL.md,README.md,README.en.md,agents,references,scripts,tests -Destination $target -Recurse
 ```
 
 在能发现该 Skill 的新会话里输入以下任一请求。
