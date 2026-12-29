@@ -11,6 +11,7 @@ ALGO = "AlgoDrill"
 LEVELS = ("未测试", "薄弱", "掌握", "熟练")
 URGENCY_DAYS = 1
 DAY_SECONDS = 86400
+MINUTE_SECONDS = 60
 MAX_MINUTES = 1440
 
 
@@ -96,16 +97,24 @@ def plan(state, data):
     now = datetime.now(timezone.utc)
     groups = {}
     limits = {}
+    deadlines = {}
     for iid, record in state["interviews"].items():
         due = timestamp(record["time"])
         if record["status"] != "准备中" or due <= now:
             continue
         limits[iid] = record["daily"]
+        deadlines[iid] = int((due - now).total_seconds() // MINUTE_SECONDS)
         for point in record["points"]:
             key = identity(point, iid)
-            profile = state["profile"].get(json.dumps(key, ensure_ascii=False), {})
+            profile = state["profile"].setdefault(json.dumps(key, ensure_ascii=False),
+                                                  dict(level=LEVELS[0], evidence=[]))
             level = profile.get("level", LEVELS[0])
-            priority = rank(point, level, due, now)
+            # 实战卡点可提高训练优先级，但不修改专项判定。
+            observed = state["profile"].get(json.dumps([PILOT, *key[1:]], ensure_ascii=False))
+            weak = observed and observed["level"] == "薄弱"
+            if weak and profile["evidence"]:
+                weak = observed["evidence"][-1]["rev"] > profile["evidence"][-1]["rev"]
+            priority = rank(point, "薄弱" if weak else level, due, now)
             group = tuple(key + [point["difficulty"], point["focus"]])
             item = groups.setdefault(group, dict(key=key, interviews=[], level=level,
                                                 priority=priority, target=point["minutes"],
@@ -116,6 +125,11 @@ def plan(state, data):
     tasks = state["training_tasks"]
     # 正在训练的同一任务不能因重算再次派发。
     for task in tasks.values():
+        if task["status"] in ("进行中", "已完成"):
+            if timestamp(task["dispatched"]).astimezone().date() == now.astimezone().date():
+                for iid in task["interviews"]:
+                    if iid in limits:
+                        limits[iid] = max(0, limits[iid] - task["minutes"])
         if task["status"] == "进行中":
             groups.pop(tuple(task["key"] + [task["difficulty"], task["focus"]]), None)
         if task["status"] in ("待调度", "未接入"):
@@ -124,7 +138,9 @@ def plan(state, data):
     for item in sorted(groups.values(), key=lambda x: x["priority"]):
         owner = item["key"][0]
         ids = item["interviews"]
-        cap = min(remaining, item["target"], *(limits[i] for i in ids))
+        elapsed = data["minutes"] - remaining
+        window = max(0, min(deadlines[i] for i in ids) - elapsed)
+        cap = min(remaining, window, item["target"], *(limits[i] for i in ids))
         # 不让不可用的专项占用可训练时长。
         if owner == ALGO:
             cap = 0

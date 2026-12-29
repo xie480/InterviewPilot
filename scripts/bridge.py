@@ -35,6 +35,10 @@ def dispatch(state, data):
     fields(data, "task")
     task = state["training_tasks"][data["task"]]
     require(task["status"] == "待调度", "仅可调度已接入的待调度任务")
+    now = datetime.now(timezone.utc)
+    for iid in task["interviews"]:
+        record = state["interviews"][iid]
+        require(record["status"] == "准备中" and timestamp(record["time"]) > now, "面试已过期，请重排")
     owner, topic, stack, version, pid, _ = task["key"]
     packet = {k: task[k] for k in ("v", "id", "owner", "minutes", "difficulty", "focus")}
     packet["topic"] = topic
