@@ -1,6 +1,45 @@
-# InterviewPilot
+<h1 align="center">InterviewPilot</h1>
+
+<p align="center">
+  <strong>把每一场真实面试，变成一份有证据、可执行、会更新的备战计划。</strong><br>
+  面向中国大陆技术研发岗实习与校招的面试备战 Skill
+</p>
+
+<p align="center">
+  <img alt="Windows" src="https://img.shields.io/badge/Platform-Windows-2563eb">
+  <img alt="Python 3.11 or later" src="https://img.shields.io/badge/Python-3.11%2B-3776AB">
+  <img alt="Local encrypted storage" src="https://img.shields.io/badge/Storage-DPAPI-5B8C5A">
+</p>
+
+<p align="center">
+  <a href="#核心功能">核心功能</a> · <a href="#在-codex-中使用">安装与使用</a> · <a href="#专项联动和验证">专项联动</a> · <a href="#数据边界">数据与安全</a>
+</p>
+
+---
 
 Windows 上的中文面试备战 Skill。告诉它“我周五有后端一面，今天能练 45 分钟”，它会按 JD、简历和已有训练证据分配时间。多个轮次可以共用一次知识训练，项目追问按场次保留。用户发起才运行，没有后台任务。
+
+## 核心功能
+
+| 阶段 | InterviewPilot 做什么 |
+| --- | --- |
+| 面试建档 | 管理多家公司、岗位、JD、轮次、面试时间及可用的备战时间 |
+| 情报与差距 | 区分原帖可核验的面经、合理推断、通用考点和未知信息 |
+| 动态备战 | 合并公共考点、保留岗位专项，依据截止时间和训练结果重排 |
+| 综合模拟 | 按自我介绍、项目深挖、专业考察、场景设计与反问逐步推进，结束后统一复盘 |
+| 面后复盘 | 对照实际问答与预测，保留历史证据，更新能力画像及下一轮准备方向 |
+
+**使用流程：** 建档 → 分析 → 动态排期 → 专项训练 / 综合模拟 → 复盘 → 画像更新。
+
+### 三个 Skill 的分工
+
+| Skill | 职责 | 当前状态 |
+| --- | --- | --- |
+| InterviewPilot | 面试分析、项目追问、备战统筹和综合模拟 | 可独立使用 |
+| [bagu-drill](https://github.com/xie480/bagu-drill) | 专业八股出题、考察和复测 | 已验证原 CLI 联动 |
+| AlgoDrill | Java ACM 算法训练与真实判题 | 已定义 v1 数据契约，尚未接入 |
+
+InterviewPilot 不复制专业题库，不替另一个 Skill 判题。没有安装专项 Skill 时，仍可独立建档、分析、模拟和复盘，并明确标记未接入的环节。
 
 ## 在 Codex 中使用
 
@@ -24,6 +63,10 @@ Copy-Item -Path SKILL.md,README.md,agents,references,scripts,tests -Destination 
 
 ## 不安装也能验证
 
+<details>
+<summary>查看完整 CLI 建档、分析及排期示例</summary>
+
+
 在仓库根目录用 PowerShell 7 运行。下面只操作随机生成的 D 盘合成库，结束后恢复当前终端原来的配置。
 
 ```powershell
@@ -44,6 +87,8 @@ try {
 ```
 
 预期修订号从 1 到 4，末次独立进程读到 t1 分配 15 分钟，原目标 20 分钟。继续使用时按 [完整协议](references/protocol.md) 传入对应 action 和 data。真实私有资料不要写进 shell 历史。
+
+</details>
 
 ## 数据边界
 
