@@ -93,6 +93,33 @@ class Acceptance(unittest.TestCase):
         db.close()
         self.send("show", fail=True)
 
+    def test_empty_vault(self):
+        """库表失去快照时禁止显示空画像或静默重建。"""
+        db = sqlite3.connect(self.root / "private.sqlite3")
+        with db:
+            db.execute("DELETE FROM vault")
+        db.close()
+        self.send("show", fail=True)
+        self.send("init", fail=True)
+
+    def test_transcript(self):
+        """合成原帖只验证结构，转写观察不能写专项判题。"""
+        self.archive()
+        source = dict(kind="原帖", basis="合成结构测试", match="测试轮次",
+                      url="https://example.invalid/post", published="2020-01-01", accessed="2020-01-02")
+        predicted = point("滑窗", "AlgoDrill") | dict(sources=[source])
+        self.send("analyze", id="a", points=[predicted])
+        self.send("analyze", id="a", points=[predicted | dict(gap="优势")])
+        row = dict(topic="滑窗", question="如何维护窗口", answer=None,
+                   outcome="独立完成", cause="回忆不清", next="另行复测")
+        self.send("review", id="a", source="录音转写", items=[row], consent=True, fail=True)
+        row.update(outcome="未知")
+        self.send("review", id="a", source="录音转写", items=[row], consent=True)
+        view = self.send("show")
+        self.assertFalse(view["training_results"])
+        self.assertEqual(view["interviews"]["a"]["history"][-1]["before"]["points"], [predicted])
+        self.assertEqual({json.loads(k)[0] for k in view["profile"]}, {"InterviewPilot"})
+
     def test_plan(self):
         """合并公共项、保留专项，排除过期场次，限制总时长。"""
         for iid, hours in [("a", 12), ("b", 72), ("c", -1)]:
@@ -233,6 +260,8 @@ class Acceptance(unittest.TestCase):
         self.send("collect", task=tid, **ref, consent=True, fail=True)
         drill("end", sid=sid)
         self.send("collect", task=tid, **ref, consent=False, fail=True)
+        self.send("collect", task=tid, **ref, consent=True, outcome="独立完成", fail=True)
+        self.send("collect", task=tid, sid=probe, tid=ref["tid"], consent=True, fail=True)
         result = self.send("collect", task=tid, **ref, consent=True)
         self.assertEqual(result["outcome"], "需补强")
         self.assertIn("没想起来", str(result["answers"]))

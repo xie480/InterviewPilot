@@ -75,9 +75,12 @@ def execute(q, handle, reads):
         require(path.is_file(), "未找到库，请核对目录和权限")
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("BEGIN IMMEDIATE" if writing else "BEGIN")
-        if action == "init":
-            db.execute("CREATE TABLE IF NOT EXISTS vault(id INTEGER PRIMARY KEY, body BLOB NOT NULL)")
+        # 已有表但快照丢失表示数据异常，不能按首次使用重建。
+        fresh = action == "init" and not db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
+        if fresh:
+            db.execute("CREATE TABLE vault(id INTEGER PRIMARY KEY, body BLOB NOT NULL)")
         row = db.execute("SELECT body FROM vault WHERE id=1").fetchone()
+        require(fresh or row, "库中缺少快照，请核对备份")
         state = json.loads(protect(row[0], True)) if row else dict(
             v=VERSION, rev=0, interviews={}, profile={}, training_tasks={},
             training_results={}, mocks={}, receipts={}, plans=[]
