@@ -37,7 +37,7 @@ Windows 上的中文面试备战 Skill。告诉它“我周五有后端一面，
 | --- | --- | --- |
 | InterviewPilot | 面试分析、项目追问、备战统筹和综合模拟 | 可独立使用 |
 | [bagu-drill](https://github.com/xie480/bagu-drill) | 专业八股出题、考察和复测 | 已验证原 CLI 联动 |
-| AlgoDrill | Java ACM 算法训练与真实判题 | 已定义 v1 数据契约，尚未接入 |
+| AlgoDrill | Java ACM 算法训练与真实判题 | 配置可信目录后可派发和回读真实提交 |
 
 InterviewPilot 不复制专业题库，不替另一个 Skill 判题。没有安装专项 Skill 时，仍可独立建档、分析、模拟和复盘，并明确标记未接入的环节。
 
@@ -98,14 +98,17 @@ try {
 
 ## 专项联动和验证
 
-把 BAGU_DRILL_ROOT 设为可信 bagu-drill 根目录。原 Skill 沿用自己的数据路径和授权流程。InterviewPilot 通过 panel 检查场次，Agent 按交接包调用原 CLI，结束后经授权用 recap 回收匹配的答案与判分。没有可用安装时仍能独立建档、分析、模拟和复盘。AlgoDrill 只提供 [离线协议样例](tests/algo.json)，未接入。
+把 BAGU_DRILL_ROOT 设为可信 bagu-drill 根目录。原 Skill 沿用自己的数据路径和授权流程。InterviewPilot 通过 panel 检查场次，Agent 按交接包调用原 CLI，结束后经授权用 recap 回收匹配的答案与判分。没有可用安装时仍能独立建档、分析、模拟和复盘。
+
+配置 `ALGODRILL_ROOT` 后，算法任务由 [AlgoDrill](https://github.com/xie480/AlgoDrill) 选题。用 dispatch 返回的 ticket 作为 AlgoDrill 的 sid 调用 open，打开本机 Java 工作台。只运行本人确认可信的代码。Job Object 限制资源，不能隔离文件或网络。获得同意后用 collect 回收提交，原代码和判定会进入当前面试库。未配置时保留[离线协议样例](tests/algo.json)。
 
 ```powershell
 $env:BAGU_DRILL_ROOT = 'E:\YilenaCode\bagu-drill'
+$env:ALGODRILL_ROOT = 'E:\YilenaCode\AlgoDrill'
 python -X utf8 -B -m unittest discover -s tests -v
 ```
 
-测试在 D:\Codex\InterviewPilot\acceptance 下创建独立合成库，覆盖子进程重开、竞争写入、密文损坏、多场排期、模拟、复盘、跨域拒绝和专项协议。未设置 BAGU_DRILL_ROOT 会跳过真实联调。测试不依赖个人库，不代表容量验收。新会话发现、真实录音转写、真实用户训练和算法判题未验收。
+测试在 D:\Codex\InterviewPilot\acceptance 下创建独立合成库，覆盖子进程重开、竞争写入、密文损坏、多场排期、模拟、复盘、跨域拒绝和专项协议。未设置相应 ROOT 时跳过该专项联调。算法联调需要本机 JDK 与 pywin32。测试不依赖个人库，不代表容量验收。新会话发现、真实录音转写、真实用户训练未验收。
 
 ## 机制参考
 
