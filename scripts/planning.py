@@ -1,5 +1,8 @@
 """把逐项岗位证据转换为带时限的跨场训练计划。"""
 import json
+import os
+from pathlib import Path
+from uuid import uuid4
 from datetime import date, datetime, timezone
 from urllib.parse import urlsplit
 
@@ -135,6 +138,8 @@ def plan(state, data):
         if task["status"] in ("待调度", "未接入"):
             task["status"] = "已替换"
     result = dict(at=now.isoformat(), tasks=[], backlog=[])
+    root = Path(os.environ.get("ALGODRILL_ROOT", ""))
+    connected = root.is_absolute() and (root / "app.py").is_file()
     for item in sorted(groups.values(), key=lambda x: x["priority"]):
         owner = item["key"][0]
         ids = item["interviews"]
@@ -142,14 +147,17 @@ def plan(state, data):
         window = max(0, min(deadlines[i] for i in ids) - elapsed)
         cap = min(remaining, window, item["target"], *(limits[i] for i in ids))
         # 不让不可用的专项占用可训练时长。
-        if owner == ALGO:
+        offline = owner == ALGO and not connected
+        if offline:
             cap = 0
         elif not cap:
             result["backlog"].append(item)
             continue
         tid = f"t{len(tasks) + 1}"
         tasks[tid] = dict(item, id=tid, v=1, owner=owner, minutes=cap,
-                          status="未接入" if owner == ALGO else "待调度")
+                          status="未接入" if offline else "待调度")
+        if owner == ALGO and not offline:
+            tasks[tid]["ticket"] = uuid4().hex
         result["tasks"].append(tid)
         remaining -= cap
         for iid in ids:

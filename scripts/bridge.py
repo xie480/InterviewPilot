@@ -30,10 +30,46 @@ def drill(action, **data):
     return json.loads(process.stdout)["data"]
 
 
+def algo(action, **data):
+    """仅向受信任绝对路径下的 AlgoDrill 发送派发或回读请求。"""
+    root = Path(os.environ.get("ALGODRILL_ROOT", ""))
+    entry = root / "app.py"
+    require(root.is_absolute() and entry.is_file(), "请配置可信的 ALGODRILL_ROOT")
+    try:
+        process = subprocess.run(
+            [sys.executable, "-B", "-E", "-s", str(entry)], cwd=root,
+            input=json.dumps(dict(action=action, **data)).encode(),
+            capture_output=True, timeout=TIMEOUT_SECONDS, check=False
+        )
+    except subprocess.TimeoutExpired:
+        raise Invalid("AlgoDrill 响应超时，保留原任务") from None
+    require(process.returncode == 0, "AlgoDrill 操作失败，请核对题型、难度、任务和专项库")
+    return json.loads(process.stdout)
+
+
+def collect_algo(task, data, records):
+    """从专项库按派发凭据读取提交，只接收本任务的未重复结果。"""
+    fields(data, "task submission consent")
+    require(data["consent"] is True)
+    submission = string(data["submission"])
+    reply = algo("result", task=task["id"], ticket=task["ticket"],
+                 submission=submission, owner=ALGO)
+    require(reply["packet"] == task["packet"])
+    require(reply["at"] >= timestamp(task["dispatched"]).timestamp())
+    result = reply["result"]
+    packet = {k: task["packet"][k] for k in ("v", "id", "owner", "topic", "difficulty", "minutes", "focus")}
+    validate_algo(dict(task=packet, result=result))
+    require(result["submission"] == submission)
+    require(all(r.get("owner") != ALGO or r.get("submission") != submission for r in records.values()))
+    success = result["verdict"] == "AC" and result["independent"]
+    result["outcome"] = OUTCOMES[2 if result["verdict"] == "UNKNOWN" else 0 if success else 1]
+    return result
+
+
 def dispatch(state, data):
-    """生成最小专项交接包，不转发简历、公司或其他面试信息。"""
-    fields(data, "task")
+    """生成最小专项交接包，不转发简历，仅按需附加公司和岗位。"""
     task = state["training_tasks"][data["task"]]
+    fields(data, "task", "company role" if task["owner"] == ALGO else "")
     require(task["status"] == "待调度", "仅可调度已接入的待调度任务")
     now = datetime.now(timezone.utc)
     for iid in task["interviews"]:
@@ -46,9 +82,16 @@ def dispatch(state, data):
         panel = drill("panel", select=dict(stack=stack, version=version))
         require(not panel["active"] and not panel["finishing"], "请先处理八股未结束场次")
         packet.update(stack=stack, version=version, pid=pid)
+    elif owner == ALGO:
+        packet["ticket"] = task["ticket"]
+        for field in ("company", "role"):
+            if field in data:
+                packet[field] = string(data[field])
+        require(algo("dispatch", packet=packet)["sid"] == task["ticket"])
+        task["packet"] = packet
     else:
         require(owner == PILOT)
-    task.update(status="进行中", dispatched=datetime.now(timezone.utc).isoformat())
+    task.update(status="进行中", dispatched=now.isoformat())
     return packet
 
 
@@ -74,11 +117,13 @@ def collect(task, data):
 
 
 def finish(state, action, data):
-    """分别验证本域回答和八股回执，单题不得被重复计入。"""
+    """分别验证本域回答和专项回执，单题不得被重复计入。"""
     task = state["training_tasks"][data["task"]]
     require(task["status"] == "进行中")
     records = state["training_results"]
-    if action == "collect":
+    if action == "collect" and task["owner"] == ALGO:
+        result = collect_algo(task, data, records)
+    elif action == "collect":
         require(task["owner"] == BAGU)
         result = collect(task, data)
         require(all(r.get("tid") != result["tid"] for r in records.values()))
@@ -113,7 +158,7 @@ def validate_algo(data):
     require(type(task["minutes"]) is int and task["minutes"] > 0)
     string(result["answer"])
     string(result["submission"])
-    require(result["verdict"] in ("AC", "WA", "TLE", "MLE", "RE", "CE", "UNKNOWN"))
+    require(result["verdict"] in ("AC", "WA", "TLE", "MLE", "RE", "CE", "OLE", "UNKNOWN"))
     require(type(result["independent"]) is bool)
     if result["retest_of"] is not None:
         require(string(result["retest_of"]) != result["submission"])

@@ -43,6 +43,8 @@ class Acceptance(unittest.TestCase):
         self.env = dict(os.environ, INTERVIEWPILOT_HOME=str(self.root),
                         BAGU_DRILL_DATA_DIR=str(self.root / "bagu"),
                         TMP=str(self.root), TEMP=str(self.root))
+        self.algo = self.env.pop("ALGODRILL_ROOT", None)
+        self.env["ALGODRILL_HOME"] = str(self.root / "algo")
         self.rev = 0
         self.send("init")
 
@@ -266,3 +268,40 @@ class Acceptance(unittest.TestCase):
         self.assertEqual(result["outcome"], "需补强")
         self.assertIn("没想起来", str(result["answers"]))
         self.assertEqual(self.send("plan", minutes=20)["tasks"][0]["level"], "薄弱")
+
+    def test_algo(self):
+        """真实跨进程派发和 JDK 提交，拒绝错域、错场次及重复回收。"""
+        if not self.algo:
+            self.skipTest("未配置算法源码")
+        self.env["ALGODRILL_ROOT"] = self.algo
+        entry = Path(self.algo) / "app.py"
+        self.archive()
+        self.send("analyze", id="a", points=[point("滑窗", "AlgoDrill"), point("算法", "AlgoDrill")])
+        tasks = self.send("plan", minutes=40)["tasks"]
+        self.assertEqual(len(tasks), 2)
+        first, second = [t["id"] for t in tasks]
+        packet = self.send("dispatch", task=first, company="腾讯", role="Java")
+        other = self.send("dispatch", task=second)
+        self.assertNotIn(SECRET, str(packet))
+        sid = packet["ticket"]
+        code, view = call(entry, dict(action="view", sid=sid), self.env)
+        self.assertEqual(code, 0)
+        key = view["tasks"][0]["problem"]
+        self.assertEqual(call(entry, dict(action="hint", sid=sid, problem=key), self.env)[0], 1)
+        source = (entry.parent / "answers" / key / "Main.java").read_text("utf8")
+        request = dict(action="submit", sid=sid, problem=key, source=source,
+                       trusted=True, independent=True, rev=0)
+        code, receipt = call(entry, request, self.env)
+        self.assertEqual(code, 0, receipt)
+        self.assertEqual(receipt["verdict"], "AC")
+        ref = dict(submission=receipt["submission"], consent=True)
+        self.send("collect", task=second, **ref, fail=True)
+        self.send("collect", task=first, **ref, verdict="AC", fail=True)
+        self.send("collect", task=first, **dict(ref, consent=False), fail=True)
+        self.send("finish", task=first, fail=True)
+        result = self.send("collect", task=first, **ref)
+        self.assertEqual(result["answer"], source)
+        self.assertEqual(result["outcome"], "独立完成")
+        self.send("collect", task=first, **ref, fail=True)
+        self.assertEqual(len(self.send("show", section="training_results")), 1)
+        self.assertNotEqual(other["ticket"], sid)

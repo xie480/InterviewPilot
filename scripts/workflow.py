@@ -1,6 +1,6 @@
 """单用户面试档案、模拟主持、复盘及训练路由。"""
 from bridge import OUTCOMES, dispatch, finish, validate_algo
-from planning import BAGU, PILOT, identity, minutes, observe, plan, timestamp, validate
+from planning import ALGO, BAGU, PILOT, identity, minutes, observe, plan, timestamp, validate
 from vault import fields, require, string
 
 READS = {"show", "agenda", "contract"}
@@ -77,7 +77,7 @@ def mock(state, action, data):
             if "task" in data:
                 fields(data, "mock stage task")
                 task = state["training_tasks"][data["task"]]
-                require(stage == "八股" and task["owner"] == BAGU and session["id"] in task["interviews"]
+                require(task["owner"] == (BAGU if stage == "八股" else ALGO) and session["id"] in task["interviews"]
                         and task["status"] in ("进行中", "已完成"))
             else:
                 fields(data, "mock stage skip")
