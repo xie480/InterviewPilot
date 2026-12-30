@@ -262,7 +262,15 @@ class Acceptance(unittest.TestCase):
         self.assertEqual(self.send("show", section="training_results"), {})
 
     def test_bagu(self):
-        """用公开包和合成原答实际经过八股 CLI 全链路。"""
+        """保留正常八股回收流程。"""
+        self.bagu_flow(interrupt=False)
+
+    def test_bagu_interrupted_collect(self):
+        """原题已结束时，验证回收事务中断与回执丢失后的重试。"""
+        self.bagu_flow(interrupt=True)
+
+    def bagu_flow(self, interrupt):
+        """用公开包和合成原答实际经过八股 CLI，按参数选择是否中断回收。"""
         if not self.env.get("BAGU_DRILL_ROOT"):
             self.skipTest("未配置八股源码")
         entry = Path(self.env["BAGU_DRILL_ROOT"]) / "scripts/drill.py"
@@ -309,7 +317,10 @@ class Acceptance(unittest.TestCase):
         self.send("collect", task=tid, **ref, consent=False, fail=True)
         self.send("collect", task=tid, **ref, consent=True, outcome="独立完成", fail=True)
         self.send("collect", task=tid, sid=probe, tid=ref["tid"], consent=True, fail=True)
-        result = self.recover_collect(task=tid, **ref, consent=True)
+        if interrupt:
+            result = self.recover_collect(task=tid, **ref, consent=True)
+        else:
+            result = self.send("collect", task=tid, **ref, consent=True)
         self.assertEqual(result["outcome"], "需补强")
         self.assertIn("没想起来", str(result["answers"]))
         self.assertEqual(self.send("plan", minutes=20)["tasks"][0]["level"], "薄弱")

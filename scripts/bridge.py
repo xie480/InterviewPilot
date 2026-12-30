@@ -47,7 +47,7 @@ def algo(action, **data):
     return json.loads(process.stdout)
 
 
-def collect_algo(task, data, records):
+def collect_algo(task, data, records, plans):
     """从专项库按派发凭据读取提交，只接收本任务的未重复结果。"""
     fields(data, "task submission consent")
     require(data["consent"] is True)
@@ -55,7 +55,16 @@ def collect_algo(task, data, records):
     reply = algo("result", task=task["id"], ticket=task["ticket"],
                  submission=submission, owner=ALGO)
     require(reply["packet"] == task["packet"])
-    require(reply["at"] >= timestamp(task["dispatched"]).timestamp())
+    # 外部已建场而本地事务中断时，重试派发时间可能晚于原场次的提交。
+    # 只在此时回读同票场次，提交不得早于原场次，场次不得早于本地出票。
+    earliest = timestamp(task["dispatched"]).timestamp()
+    if reply["at"] < earliest:
+        session = algo("view", sid=task["ticket"])
+        require(session["sid"] == task["ticket"] and session["interview"] is True)
+        issued = next((p["at"] for p in reversed(plans) if task["id"] in p["tasks"]), None)
+        earliest = session["started"]
+        require(issued and timestamp(issued).timestamp() <= earliest)
+    require(reply["at"] >= earliest)
     result = reply["result"]
     packet = {k: task["packet"][k] for k in ("v", "id", "owner", "topic", "difficulty", "minutes", "focus")}
     validate_algo(dict(task=packet, result=result))
@@ -124,7 +133,7 @@ def finish(state, action, data):
     require(task["status"] == "进行中")
     records = state["training_results"]
     if action == "collect" and task["owner"] == ALGO:
-        result = collect_algo(task, data, records)
+        result = collect_algo(task, data, records, state["plans"])
     elif action == "collect":
         require(task["owner"] == BAGU)
         result = collect(task, data)

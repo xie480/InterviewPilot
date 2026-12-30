@@ -37,7 +37,7 @@ gap 为优势、缺口、未知。scope 为公共、专项。owner 为 Interview
 
 在 AlgoDrill 根目录以 python -B -X utf8 app.py 接收 JSON 标准输入，传 action=open、sid=ticket 的实际值。返回链接包含临时密钥，仅本人使用。仅运行已确认可信的本机 Java，Job 不限制文件和网络权限。
 
-用户同意将代码存入本面试库后，collect 只传 task、submission 和 consent=true。CLI 向专项 result 读取判定，核对包、时间和提交归属。独立 AC 才记独立完成，UNKNOWN 记未知，其余记需补强。原请求重送沿用原回执，新请求无法重复导入。取消不删除专项训练记录。
+用户同意将代码存入本面试库后，collect 只传 task、submission 和 consent=true。CLI 向专项 result 读取判定，核对包、时间和提交归属。若提交时间早于本地派发时间，可能是专项建场后本地中断、同票重试。此时额外读取同票 view，核对面试标记、sid 及计划出票时间 ≤ 专项开始时间 ≤ 提交时间。核验失败不写入。独立 AC 才记独立完成，UNKNOWN 记未知，其余记需补强。原请求重送沿用原回执，新请求无法重复导入。取消不删除专项训练记录。
 
 ## 信任边界
 

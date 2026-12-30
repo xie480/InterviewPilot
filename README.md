@@ -105,6 +105,8 @@ try {
 
 把 BAGU_DRILL_ROOT 设为可信 bagu-drill 根目录。原 Skill 沿用自己的数据路径和授权流程。InterviewPilot 通过 panel 检查场次，Agent 按交接包调用原 CLI，结束后经授权用 recap 回收匹配的答案与判分。没有可用安装时仍能独立建档、分析、模拟和复盘。
 
+跨工具操作中断后先用 `show` 核对原任务。若派发仍待调度且时间足够，重送原 `dispatch` 请求，保留同一票据和参数。若结果已保存但响应丢失，原样重送 `collect` 可取回回执。恢复前不要重排或另开场次。已替换、已取消或剩余时间不足的任务不能靠重试恢复派发。
+
 配置 `ALGODRILL_ROOT` 后，算法任务由 [AlgoDrill](https://github.com/xie480/AlgoDrill) 选题。用 dispatch 返回的 ticket 作为 AlgoDrill 的 sid 调用 open，打开本机 Java 工作台。只运行本人确认可信的代码。Job Object 限制资源，不能隔离文件或网络。获得同意后用 collect 回收提交，原代码和判定会进入当前面试库。未配置时保留[离线协议样例](tests/algo.json)。
 
 ```powershell

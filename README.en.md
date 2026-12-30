@@ -104,6 +104,8 @@ If a local practice entry point is missing, the planner marks its tasks as disco
 
 Set BAGU_DRILL_ROOT to a trusted bagu-drill root directory. The original Skill keeps its own data paths and authorization process. InterviewPilot checks interview sessions using panel. The agent invokes the original CLI according to the handoff package, then retrieves matching answers and assessments via recap once authorized. Without a usable installation, InterviewPilot can still independently create records, analyze, simulate interviews, and review results.
 
+After an interruption, check the original task with `show`. If dispatch is still pending and enough time remains, resend the original `dispatch` request with the same ticket and parameters. Replay the exact `collect` request to recover a lost receipt. Avoid replanning or starting another session before recovery. Retrying dispatch cannot restore a replaced or cancelled task or extend its deadline.
+
 After configuring `ALGODRILL_ROOT`, algorithm practice tasks are selected by [AlgoDrill](https://github.com/xie480/AlgoDrill). Use the ticket returned by dispatch as the AlgoDrill sid when calling open to launch its local Java workbench. Run only code you personally confirm is trusted. Windows Job Objects limit resources but do not isolate file or network access. After obtaining consent, use collect to retrieve submissions; original code and judging results enter the current interview database. Without integration configuration, the [offline protocol example](tests/algo.json) remains available.
 
 ```powershell
