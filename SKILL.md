@@ -24,7 +24,7 @@ description: 用中文管理多场招聘面试。用户提供公司、JD、简�
 每次问清本次剩余可用分钟数，先看进行中的任务，再 plan。告诉用户合并了哪些公共项、各轮独有的追问、今天排不下的内容与未接入项。按顺序逐项 dispatch，执行后回读并用剩余时间重排。用户放弃进行中的任务时 cancel，说明它不关闭外部场次。
 
 - InterviewPilot 自己问项目、场景与岗位题。先让用户完整回答，沿真实决策、异常路径、替代方案和可验证结果追问。练习结束用 finish 记录原答与判据。依赖提示不算独立完成，证据不足标未知。
-- 八股先读已配置的 bagu-drill/SKILL.md 和它的调用协议。只交接 dispatch 返回的包。先核对栈、版本、场景、岗位、难度和考点，按原 Skill 完成联网刷新、确认、start、candidate、ask、answer、grade、end。用包的 pid 筛选真实候选，只有用户明确要求复测才用 retest。未命中则说明差异、调整任务，不把别题挂到本任务。经同意后用 collect 读取已结束场次的 sid 和 tid。待复核保留进行中，原工具处理完再收取。不能为使联动成功而初始化个人库、篡改评分或伪造结果。
+- 八股先读已配置的 bagu-drill/SKILL.md 和它的调用协议。只交接 dispatch 返回的包。先核对栈、版本、场景、岗位、难度和考点，按原 Skill 完成联网刷新、确认、start、candidate、ask、answer、grade、end。将包的 target_pid 作为 bagu-drill start 的顶层字段传入并核对开场回执，再用 candidate 核对命中 pid；只有用户明确要求复测才用 retest。未命中则说明差异、调整任务，不把别题挂到本任务。经同意后用 collect 读取已结束场次的 sid 和 tid。待复核保留进行中，原工具处理完再收取。不能为使联动成功而初始化个人库、篡改评分或伪造结果。
 - AlgoDrill 未配置则说明未接入。配置后 dispatch，使用返回的 ticket 作为 sid 调用其 open，交付本机私有链接。代码在本机以用户权限执行，只运行用户确认可信的代码。获得保存原代码和结果的授权后按 task、submission、consent=true 调用 collect，禁止自填判分。
 
 ## 综合模拟

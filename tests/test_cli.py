@@ -291,10 +291,12 @@ class Acceptance(unittest.TestCase):
         stack = dict(stack="MySQL", version="8.4")
         drill("confirm", **stack, token=batch["token"], complete=True)
         config = dict(stack, scene="校招", role="后端", job="Java 后端", rank="应届",
-                      mode="从浅至深", reply="评分、分析与参考回答")
-        # 先在测试库查看实际候选，不假定资料顺序。
+                      mode="面试前速过", reply="评分、分析与参考回答")
+        # 对照真实缺陷：速过自然选出的考点与 JD 目标不同。
         probe = drill("start", select=config, confirmed=True)["sid"]
-        pid = drill("candidate", False, sid=probe)["candidate"]
+        natural_pid = drill("candidate", False, sid=probe)["candidate"]
+        pid = "plan"
+        self.assertNotEqual(natural_pid, pid)
         drill("end", sid=probe)
         self.archive()
         self.send("analyze", id="a", points=[point("数据库", "bagu-drill", pid=pid, **stack)])
@@ -302,7 +304,10 @@ class Acceptance(unittest.TestCase):
         packet = self.send("dispatch", task=tid)
         self.assertNotIn(SECRET, str(packet))
         self.send("finish", task=tid, fail=True)
-        sid = drill("start", select=config, confirmed=True)["sid"]
+        self.assertEqual(packet["target_pid"], pid)
+        start = drill("start", select=config, confirmed=True, target_pid=packet["target_pid"])
+        self.assertEqual(start["target_pid"], pid)
+        sid = start["sid"]
         pick = drill("candidate", False, sid=sid)
         self.assertEqual(pick["candidate"], packet["pid"])
         turn = drill("ask", sid=sid, pid=pid, snapshot=pick["snapshot"], question="如何分析实际现象？")

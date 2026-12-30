@@ -102,7 +102,7 @@ Encryption uses [Windows DPAPI](https://learn.microsoft.com/en-us/windows/win32/
 
 If a local practice entry point is missing, the planner marks its tasks as disconnected and reserves no time for them. Replan after configuring the tool. If a task no longer fits before every linked interview at dispatch time, replan with the time you have left.
 
-Set BAGU_DRILL_ROOT to a trusted bagu-drill root directory. The original Skill keeps its own data paths and authorization process. InterviewPilot checks interview sessions using panel. The agent invokes the original CLI according to the handoff package, then retrieves matching answers and assessments via recap once authorized. Without a usable installation, InterviewPilot can still independently create records, analyze, simulate interviews, and review results.
+Set BAGU_DRILL_ROOT to a trusted bagu-drill root directory. The original Skill keeps its own data paths and authorization process. InterviewPilot checks sessions and targeted-session support using panel. The agent starts the original CLI with the handoff target_pid to constrain the knowledge point, then retrieves matching answers and assessments via recap once authorized. Without a usable installation, InterviewPilot can still independently create records, analyze, simulate interviews, and review results.
 
 After an interruption, check the original task with `show`. If dispatch is still pending and enough time remains, resend the original `dispatch` request with the same ticket and parameters. Replay the exact `collect` request to recover a lost receipt. Avoid replanning or starting another session before recovery. Retrying dispatch cannot restore a replaced or cancelled task or extend its deadline.
 

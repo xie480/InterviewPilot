@@ -92,7 +92,9 @@ def dispatch(state, data):
     if owner == BAGU:
         panel = drill("panel", select=dict(stack=stack, version=version))
         require(not panel["active"] and not panel["finishing"], "请先处理八股未结束场次")
-        packet.update(stack=stack, version=version, pid=pid)
+        require(panel.get("targeted_sessions") is True, "bagu-drill 尚不支持专项选题，请先更新安装")
+        packet.update(stack=stack, version=version, pid=pid, target_pid=pid)
+        task["bagu_target_pid"] = pid
     elif owner == ALGO:
         packet["ticket"] = task["ticket"]
         for field in ("company", "role"):
@@ -115,6 +117,9 @@ def collect(task, data):
     config = session["config"]
     require(session["id"] == data["sid"] and timestamp(session["at"]) >= timestamp(task["dispatched"]))
     require([config["stack"], config["version"]] == task["key"][2:4])
+    if "bagu_target_pid" in task:
+        require(session.get("target_pid") == task["bagu_target_pid"],
+                "场次未锁定为派发专项，不能回收")
     turns = [t for t in recap["turns"] if t["id"] == string(data["tid"])]
     require(len(turns) == 1)
     turn = turns[0]
