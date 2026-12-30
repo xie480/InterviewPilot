@@ -309,10 +309,79 @@ class Acceptance(unittest.TestCase):
         self.send("collect", task=tid, **ref, consent=False, fail=True)
         self.send("collect", task=tid, **ref, consent=True, outcome="独立完成", fail=True)
         self.send("collect", task=tid, sid=probe, tid=ref["tid"], consent=True, fail=True)
-        result = self.send("collect", task=tid, **ref, consent=True)
+        result = self.recover_collect(task=tid, **ref, consent=True)
         self.assertEqual(result["outcome"], "需补强")
         self.assertIn("没想起来", str(result["answers"]))
         self.assertEqual(self.send("plan", minutes=20)["tasks"][0]["level"], "薄弱")
+
+    def interrupt(self, phase, request):
+        """在独立子进程中执行原请求，验证到达指定退出点且没有回执。"""
+        process = subprocess.run(
+            [sys.executable, "-B", str(ROOT / "tests/crash_cli.py"), phase],
+            input=json.dumps(request).encode(), env=self.env, capture_output=True, timeout=40,
+        )
+        self.assertEqual(process.returncode, {"before": 81, "after": 82}[phase], process.stderr)
+        self.assertEqual(process.stdout, b"")
+
+    def recover_collect(self, **data):
+        """先中断收取事务，再丢失成功响应，原包重放只能产生一份证据。"""
+        request = dict(v=1, action="collect", data=data, request=uuid4().hex, rev=self.rev)
+        self.interrupt("before", request)
+        view = self.send("show")
+        self.assertEqual(self.rev, request["rev"])
+        self.assertEqual(view["training_tasks"][data["task"]]["status"], "进行中")
+        self.assertFalse(view["training_results"])
+        self.assertFalse(any(p["evidence"] for p in view["profile"].values()))
+        self.interrupt("after", request)
+        view = self.send("show")
+        self.assertEqual(self.rev, request["rev"] + 1)
+        result = view["training_results"][data["task"]]
+        self.assertEqual(call(ENTRY, request, self.env), (0, dict(rev=self.rev, data=result)))
+        self.assertEqual(self.send("show"), view)
+        self.assertEqual(sum(len(p["evidence"]) for p in view["profile"].values()), 1)
+        self.assertEqual(view["training_tasks"][data["task"]]["status"], "已完成")
+        return result
+
+    def test_algo_interrupted_dispatch(self):
+        """外部已建场，原进程中断，用户在原票据下提交后再恢复派发。"""
+        if not self.algo:
+            self.skipTest("未配置算法源码")
+        self.env["ALGODRILL_ROOT"] = self.algo
+        entry = Path(self.algo) / "app.py"
+        self.archive()
+        self.send("analyze", id="a", points=[point("滑窗", "AlgoDrill")])
+        task = self.send("plan", minutes=20)["tasks"][0]
+        sid = task["ticket"]
+        request = dict(v=1, action="dispatch", request=uuid4().hex, rev=self.rev, data=dict(task=task["id"]))
+        self.interrupt("before", request)
+        self.assertEqual(self.send("show", section="training_tasks", id=task["id"])["status"], "待调度")
+        self.assertEqual(self.rev, request["rev"])
+        code, view = call(entry, dict(action="view", sid=sid), self.env)
+        self.assertEqual(code, 0)
+        key = view["tasks"][0]["problem"]
+        source = (entry.parent / "answers" / key / "Main.java").read_text("utf8")
+        submit = dict(action="submit", sid=sid, problem=key, source=source,
+                      trusted=True, independent=True, rev=0)
+        code, receipt = call(entry, submit, self.env)
+        self.assertEqual(code, 0, receipt)
+        self.assertEqual(receipt["verdict"], "AC")
+        self.interrupt("after", request)
+        code, reply = call(ENTRY, request, self.env)
+        self.assertEqual(code, 0)
+        self.assertEqual(reply["data"]["ticket"], sid)
+        self.assertEqual(reply["rev"], self.rev + 1)
+        self.rev = reply["rev"]
+        # 只读本例的临时专项库，确认重试没有增加场次或提交。
+        with sqlite3.connect((self.root / "algo/training.sqlite").as_uri() + "?mode=ro", uri=True) as db:
+            self.assertEqual(db.execute("SELECT id FROM sessions").fetchall(), [(sid,)])
+            attempts = db.execute("SELECT id,at FROM attempts").fetchall()
+        db.close()
+        self.assertEqual([a[0] for a in attempts], [receipt["submission"]])
+        stored = self.send("show", section="training_tasks", id=task["id"])
+        self.assertLess(attempts[0][1], datetime.fromisoformat(stored["dispatched"]).timestamp())
+        result = self.recover_collect(task=task["id"], submission=receipt["submission"], consent=True)
+        self.assertEqual(result["answer"], source)
+        self.assertEqual(result["outcome"], "独立完成")
 
     def test_algo(self):
         """真实跨进程派发和 JDK 提交，拒绝错域、错场次及重复回收。"""
